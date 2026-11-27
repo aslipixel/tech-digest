@@ -23,6 +23,7 @@ HN_TOP_COUNT = 7         # топ Hacker News за сутки
 HN_SHOW_COUNT = 7        # Show HN — люди показывают свои проекты
 HN_MIN_POINTS = 100      # минимальный рейтинг для топа HN
 PH_COUNT = 8             # новинки Product Hunt
+TRANSLATE_TO = "ru"      # перевод описаний и заголовков; "" = без перевода
 # =====================================================
 
 UA = {"User-Agent": "Mozilla/5.0 (tech-digest-bot)"}
@@ -155,6 +156,28 @@ def product_hunt():
     return parse_feed(fetch("https://www.producthunt.com/feed"))[:PH_COUNT]
 
 
+# ---------------- Перевод (бесплатно, без ключа) ----------------
+_tr_cache = {}
+
+
+def tr(text):
+    text = (text or "").strip()
+    if not TRANSLATE_TO or not text:
+        return text
+    if text in _tr_cache:
+        return _tr_cache[text]
+    try:
+        url = "https://translate.googleapis.com/translate_a/single?" + urllib.parse.urlencode(
+            {"client": "gtx", "sl": "auto", "tl": TRANSLATE_TO, "dt": "t", "q": text})
+        data = json.loads(fetch(url))
+        out = "".join(seg[0] for seg in data[0] if seg and seg[0]).strip() or text
+    except Exception as e:
+        print("translate failed:", e, file=sys.stderr)
+        out = text
+    _tr_cache[text] = out
+    return out
+
+
 # ---------------- Сборка сообщения ----------------
 def build_sections():
     sections = []
@@ -176,7 +199,7 @@ def build_sections():
             if meta:
                 line += f" · <i>{esc(' · '.join(meta))}</i>"
             if r.get("desc"):
-                line += f"\n    {esc(r['desc'])}"
+                line += f"\n    {esc(tr(r['desc']))}"
             lines.append(line)
         sections.append("\n".join(lines))
     except Exception as e:
@@ -186,7 +209,7 @@ def build_sections():
         shows = hn_search("show_hn", HN_SHOW_COUNT)
         lines = ["🛠 <b>Show HN — новые проекты</b>"]
         for s in shows:
-            lines.append(f'• <a href="{esc(s["url"])}">{esc(s["title"])}</a> '
+            lines.append(f'• <a href="{esc(s["url"])}">{esc(tr(s["title"]))}</a> '
                          f'<a href="{esc(s["discuss"])}">({s["points"]}▲ {s["comments"]}💬)</a>')
         if len(lines) > 1:
             sections.append("\n".join(lines))
@@ -197,7 +220,7 @@ def build_sections():
         top = hn_search("story", HN_TOP_COUNT, HN_MIN_POINTS)
         lines = ["🔥 <b>Hacker News — главное за сутки</b>"]
         for s in top:
-            lines.append(f'• <a href="{esc(s["url"])}">{esc(s["title"])}</a> '
+            lines.append(f'• <a href="{esc(s["url"])}">{esc(tr(s["title"]))}</a> '
                          f'<a href="{esc(s["discuss"])}">({s["points"]}▲ {s["comments"]}💬)</a>')
         if len(lines) > 1:
             sections.append("\n".join(lines))
@@ -210,7 +233,7 @@ def build_sections():
         for p in prods:
             line = f'• <a href="{esc(p["url"])}">{esc(p["title"])}</a>'
             if p["desc"]:
-                line += f" — {esc(p['desc'])}"
+                line += f" — {esc(tr(p['desc']))}"
             lines.append(line)
         if len(lines) > 1:
             sections.append("\n".join(lines))
