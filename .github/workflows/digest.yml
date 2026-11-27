@@ -5,6 +5,9 @@ on:
     # Время в UTC. 06:00 UTC = 08:00 по Хельсинки зимой (09:00 летом).
     - cron: "0 6 * * *"
   workflow_dispatch: {}   # кнопка "Run workflow" для ручного запуска
+  push:
+    branches: [main]
+    paths: ["digest.py", ".github/workflows/digest.yml"]
 
 permissions:
   contents: write

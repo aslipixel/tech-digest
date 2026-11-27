@@ -11,6 +11,7 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -276,8 +277,27 @@ def resolve_chat_id(token):
     raise SystemExit("Не нашёл chat_id: напишите боту любое сообщение и запустите ещё раз.")
 
 
+def clean_token(raw):
+    t = (raw or "").strip().strip('"').strip("'").strip()
+    if t.lower().startswith("bot") and ":" in t:
+        t = t[3:]
+    m = re.search(r"\d{6,}:[A-Za-z0-9_-]{30,}", t)
+    return m.group(0) if m else t
+
+
+def check_token(token):
+    try:
+        urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getMe", timeout=30)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(
+            f"Telegram не принял токен (HTTP {e.code}). Длина токена: {len(token)} символов. "
+            "Скопируйте токен из @BotFather заново и обновите секрет TELEGRAM_BOT_TOKEN.")
+
+
 def main():
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    token = clean_token(os.environ.get("TELEGRAM_BOT_TOKEN"))
+    if token:
+        check_token(token)
     chat_id = resolve_chat_id(token)
     messages = split_messages(build_sections())
     if not token or not chat_id:
