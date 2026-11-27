@@ -1,0 +1,32 @@
+name: Daily IT digest
+
+on:
+  schedule:
+    # Время в UTC. 06:00 UTC = 08:00 по Хельсинки зимой (09:00 летом).
+    - cron: "0 6 * * *"
+  workflow_dispatch: {}   # кнопка "Run workflow" для ручного запуска
+
+permissions:
+  contents: write
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Send digest
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python digest.py
+      - name: Save state (chat_id, last run) — keeps the schedule alive
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > last_run.txt
+          git config user.name "digest-bot"
+          git config user.email "digest-bot@users.noreply.github.com"
+          git add chat_id.txt last_run.txt 2>/dev/null || git add last_run.txt
+          git commit -m "digest: update state" || exit 0
+          git push
